@@ -1,0 +1,332 @@
+'use client';
+
+import Link from 'next/link';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { api, ApiError } from '@/lib/client/api';
+import { usePlan, type Plan } from '@/components/AppShell';
+import { Composer } from '@/components/search/Composer';
+import { SearchProgress } from '@/components/search/SearchProgress';
+import { FilterChips } from '@/components/search/FilterChips';
+import { CandidateCard } from '@/components/search/CandidateCard';
+import { PersonDetail } from '@/components/PersonDetail';
+import { EmptyState, ErrorState, LimitNotice, ResultsSkeleton } from '@/components/search/ResultStates';
+import type { Filters, SavedBrief, SearchResult, Vocabulary } from '@/lib/client/types';
+
+const EXAMPLES = [
+  'Senior React engineers in New York who have worked at a startup',
+  'Product designers in San Francisco who are open to work',
+  'Machine learning engineers who studied at Stanford',
+];
+
+export default function Page() {
+  return (
+    <Suspense>
+      <SearchScreen />
+    </Suspense>
+  );
+}
+
+function SearchScreen() {
+  const router = useRouter();
+  const searchId = useSearchParams().get('search');
+  const { plan, setPlan, refreshPlan, openUpgrade } = usePlan();
+
+  const [brief, setBrief] = useState('');
+  const [refine, setRefine] = useState('');
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [status, setStatus] = useState<'idle' | 'thinking' | 'filtering' | 'done' | 'error'>(searchId ? 'filtering' : 'idle');
+  const [error, setError] = useState('');
+  const [limitHit, setLimitHit] = useState(false);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [vocab, setVocab] = useState<Vocabulary | null>(null);
+  const [saved, setSaved] = useState<SavedBrief[]>([]);
+  const [savedThis, setSavedThis] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [lastRequest, setLastRequest] = useState<{ brief: string; filters?: Filters } | null>(null);
+
+  useEffect(() => {
+    api<Vocabulary>('/api/vocabulary').then(setVocab).catch(() => {});
+    api<SavedBrief[]>('/api/saved-briefs').then(setSaved).catch(() => {});
+  }, []);
+
+  // Restore from the URL (e.g. after Back). Paging never uses a search.
+  useEffect(() => {
+    if (!searchId) {
+      setResult(null);
+      setStatus('idle');
+      setSelectedId(null);
+      return;
+    }
+    if (result?.search_id === searchId) return;
+    setStatus('filtering');
+    api<SearchResult>(`/api/search/${searchId}?page=1`)
+      .then((r) => showResult(r, r.brief))
+      .catch((e) => {
+        setError(e.message);
+        setStatus('error');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchId]);
+
+  function showResult(r: SearchResult, forBrief: string) {
+    setResult({ ...r, brief: forBrief });
+    setBrief(forBrief);
+    setPage(1);
+    setMore('idle');
+    setStatus('done');
+    // Desktop: open the best match in the side panel.
+    const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
+    setSelectedId(wide && r.results[0] ? r.results[0].id : null);
+  }
+
+  async function run(nextBrief: string, filters?: Filters) {
+    setLastRequest({ brief: nextBrief, filters });
+    setStatus(filters ? 'filtering' : 'thinking');
+    setError('');
+    setLimitHit(false);
+    setSavedThis(false);
+    try {
+      const r = await api<SearchResult>('/api/search', {
+        method: 'POST',
+        body: JSON.stringify(filters ? { brief: nextBrief, filters } : { brief: nextBrief }),
+      });
+      showResult(r, nextBrief);
+      setRefine('');
+      const remaining = r.searches_remaining ?? null;
+      setPlan({ plan: remaining === null ? 'paid' : 'free', searches_remaining: remaining } as Plan);
+      router.replace(`/?search=${r.search_id}`, { scroll: false });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 402) {
+        setLimitHit(true);
+        setStatus(result ? 'done' : 'idle');
+        refreshPlan().catch(() => {});
+      } else {
+        setError(e instanceof Error ? e.message : 'Something went wrong.');
+        setStatus('error');
+      }
+    }
+  }
+
+  function runRefine() {
+    if (!result) return;
+    const combined = `${result.brief.replace(/[.\s]+$/, '')}. ${refine.trim()}`;
+    if (combined.length > 500) {
+      setError('That brief is getting long. Start a new search instead.');
+      return;
+    }
+    run(combined);
+  }
+
+  async function loadMore() {
+    if (!result) return;
+    setMore('loading');
+    try {
+      const r = await api<SearchResult>(`/api/search/${result.search_id}?page=${page + 1}`);
+      setResult({ ...result, results: [...result.results, ...r.results] });
+      setPage(page + 1);
+      setMore('idle');
+    } catch {
+      setMore('error');
+    }
+  }
+
+  async function saveSearch() {
+    if (!result) return;
+    try {
+      const r = await api<{ id: string }>('/api/saved-briefs', {
+        method: 'POST',
+        body: JSON.stringify({ brief: result.brief, filters: result.filters }),
+      });
+      setSavedThis(true);
+      setSaved((list) => [{ id: r.id, brief: result.brief, filters: result.filters, created_at: new Date().toISOString() }, ...list]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save this search.');
+    }
+  }
+
+  const loading = status === 'thinking' || status === 'filtering';
+  const isIdle = status === 'idle' && !result;
+  const free = plan?.plan === 'free';
+
+  // ---------- Idle: the composer, centered ----------
+  if (isIdle) {
+    return (
+      <div className="mx-auto max-w-3xl pt-16 sm:pt-24">
+        <div className="mb-8 text-center">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Describe your perfect candidate</h1>
+          <p className="mt-3 text-muted">Search 5,000 people in plain English.</p>
+        </div>
+
+        <Composer value={brief} onChange={setBrief} onSubmit={() => run(brief.trim())} loading={false} vocab={vocab} />
+        <PlanHint plan={plan} onUpgrade={openUpgrade} />
+        {limitHit && <LimitNotice onUpgrade={openUpgrade} />}
+
+        <ul className="mt-8 flex flex-wrap justify-center gap-2">
+          {EXAMPLES.map((ex) => (
+            <li key={ex}>
+              <button
+                onClick={() => setBrief(ex)}
+                className="rounded-full border border-line bg-white px-3.5 py-1.5 text-sm text-ink/80 transition hover:bg-surface"
+              >
+                {ex}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {saved.length > 0 && (
+          <div className="mt-12">
+            <h2 className="text-sm font-medium text-muted">Saved searches</h2>
+            <ul className="mt-3 divide-y divide-line/60 rounded-2xl border border-line bg-white">
+              {saved.map((s) => (
+                <li key={s.id}>
+                  <button
+                    onClick={() => run(s.brief, s.filters)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-surface"
+                  >
+                    <span className="truncate">{s.brief}</span>
+                    <span className="shrink-0 text-sm font-medium text-accent">Run{free ? ' · uses 1 search' : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- Searching / results: list on the left, profile on the right ----------
+  return (
+    <div className="pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+      <div className="min-w-0">
+        <div className="flex items-start justify-end gap-3">
+          <p className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-accent px-5 py-3 text-white">
+            {lastRequest?.brief ?? result?.brief ?? brief}
+          </p>
+        </div>
+        <div className="mt-2 text-right">
+          <Link href="/" className="text-sm text-accent hover:underline">New search</Link>
+        </div>
+
+        {status === 'thinking' && <SearchProgress />}
+        {loading && <ResultsSkeleton />}
+
+        {status === 'error' && (
+          <ErrorState
+            message={error}
+            onRetry={() => (lastRequest ? run(lastRequest.brief, lastRequest.filters) : window.location.reload())}
+          />
+        )}
+
+        {limitHit && <LimitNotice onUpgrade={openUpgrade} />}
+
+        {status === 'done' && result && (
+          <section aria-label="Results">
+            <p className="mt-4 flex items-center gap-2 text-sm text-ink/80">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-success text-[11px] text-white">✓</span>
+              Here’s what I understood. Tap a filter to change it.
+            </p>
+
+            <div className="mt-3 rounded-3xl border border-line bg-white p-4">
+              <FilterChips filters={result.filters} vocab={vocab} onChange={(f) => run(result.brief, f)} />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">
+                  {result.total === 1 ? '1 person' : `${result.total.toLocaleString()} people`}
+                  {free && ' · changing a filter runs a new search'}
+                </p>
+                <button
+                  onClick={saveSearch}
+                  disabled={savedThis}
+                  className="rounded-full border border-line px-4 py-1.5 text-sm font-medium transition hover:bg-surface disabled:border-transparent disabled:text-success"
+                >
+                  {savedThis ? '✓ Saved' : 'Save search'}
+                </button>
+              </div>
+            </div>
+
+            {result.total === 0 ? (
+              <EmptyState unsupported={result.filters.unsupported} />
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {result.results.map((c, i) => (
+                  <CandidateCard
+                    key={c.id}
+                    c={c}
+                    rank={i + 1}
+                    filters={result.filters}
+                    selected={selectedId === c.id}
+                    onSelect={setSelectedId}
+                  />
+                ))}
+              </ul>
+            )}
+
+            {result.results.length < result.total && (
+              <div className="mt-6 text-center">
+                <button
+                  onClick={loadMore}
+                  disabled={more === 'loading'}
+                  className="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-medium transition hover:bg-surface disabled:opacity-50"
+                >
+                  {more === 'loading'
+                    ? 'Loading…'
+                    : more === 'error'
+                      ? "Couldn't load more. Try again"
+                      : `Show more (${(result.total - result.results.length).toLocaleString()} left)`}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {(status === 'done' || status === 'error') && result && (
+          <div className="sticky bottom-4 mt-6">
+            <Composer
+              compact
+              value={refine}
+              onChange={setRefine}
+              onSubmit={runRefine}
+              loading={loading}
+              vocab={vocab}
+              placeholder={free ? 'Refine your search… (uses 1 search)' : 'Refine your search…'}
+            />
+          </div>
+        )}
+      </div>
+
+      <aside className="hidden lg:block" aria-label="Candidate profile">
+        <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-3xl border border-line bg-white p-6">
+          {selectedId ? (
+            <PersonDetail key={selectedId} id={selectedId} onClose={() => setSelectedId(null)} />
+          ) : (
+            <div className="grid min-h-60 place-items-center text-center text-muted">
+              <p>{loading ? 'Finding people…' : 'Select a candidate to see their profile.'}</p>
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function PlanHint({ plan, onUpgrade }: { plan: Plan | null; onUpgrade: () => void }) {
+  if (!plan || plan.plan === 'paid') return null;
+  const left = plan.searches_remaining ?? 0;
+  return (
+    <p className="mt-4 text-center text-sm text-muted">
+      {left > 0 ? (
+        <>Free plan: {left} search left. Paging through results is free.</>
+      ) : (
+        <>
+          You’ve used your free search.{' '}
+          <button onClick={onUpgrade} className="font-medium text-accent hover:underline">
+            Upgrade for unlimited searches
+          </button>
+        </>
+      )}
+    </p>
+  );
+}

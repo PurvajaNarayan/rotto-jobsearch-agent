@@ -2,11 +2,12 @@ import { z } from 'zod';
 import { requireRecruiter } from '@/lib/server/auth';
 import { errorResponse, HttpError } from '@/lib/server/http';
 import { sql } from '@/lib/server/db';
-import { briefToFilters } from '@/lib/server/llm';
+import { briefToFilters, normalize } from '@/lib/server/llm';
 import { runSearch } from '@/lib/server/search';
 import { consumeSearch, refundSearch } from '@/lib/server/plan';
 import { filtersSchema, type Filters } from '@/lib/server/filters';
 import { getVocabulary } from '@/lib/server/vocabulary';
+
 
 const Body = z.object({
   brief: z.string().trim().min(1).max(500),
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
 
     let filters: Filters;
     try {
-      filters = edited ?? (await briefToFilters(brief));
+      filters = edited ? normalize(edited) : await briefToFilters(brief);
     } catch (e) {
       await refundSearch(companyId);
       console.error(e);

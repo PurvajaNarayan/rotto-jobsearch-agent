@@ -65,7 +65,7 @@ export async function briefToFilters(brief: string): Promise<Filters> {
 }
 
 // Deterministic clean-up after the model, so the rules don't depend on it alone.
-function normalize(f: Filters): Filters {
+export function normalize(f: Filters): Filters {
   const uniq = <T,>(a: T[]) => [...new Set(a)];
   const out: Filters = {
     ...f,

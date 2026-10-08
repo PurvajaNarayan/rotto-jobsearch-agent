@@ -20,14 +20,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     // company_id check: another company's search looks exactly like a missing one.
-    const [row] = await sql<{ filters: unknown }[]>`
-      select filters from searches where id = ${id} and company_id = ${companyId}`;
+    const [row] = await sql<{ brief: string; filters: unknown }[]>`
+      select brief, filters from searches where id = ${id} and company_id = ${companyId}`;
     if (!row) throw new HttpError(404, 'Search not found');
 
     const filters = filtersSchema(await getVocabulary()).parse(row.filters);
     const { total, results } = await runSearch(filters, page);
 
-    return Response.json({ search_id: id, page, page_size: PAGE_SIZE, total, results });
+    return Response.json({ search_id: id, brief: row.brief, filters, page, page_size: PAGE_SIZE, total, results });
   } catch (e) {
     return errorResponse(e);
   }

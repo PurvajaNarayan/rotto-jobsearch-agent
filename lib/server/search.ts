@@ -10,6 +10,7 @@ export type CandidateSummary = {
   avatar_url: string | null;
   headline: string | null;
   current_title: string | null;
+  role: string | null;                     // ← ADDED
   current_company: string | null;
   current_company_logo_url: string | null;
   city: string | null;
@@ -65,7 +66,7 @@ export async function runSearch(f: Filters, page: number) {
     sql<{ total: number }[]>`
       select count(*)::int as total from candidates c where ${where(f)}`,
     sql<CandidateSummary[]>`
-      select c.id, c.full_name, c.avatar_url, c.headline, c.current_title,
+      select c.id, c.full_name, c.avatar_url, c.headline, c.current_title, c.role,
              c.current_company, c.current_company_logo_url, c.city, c.state,
              c.seniority, c.years_experience, c.open_to_work, c.skills
       from candidates c
