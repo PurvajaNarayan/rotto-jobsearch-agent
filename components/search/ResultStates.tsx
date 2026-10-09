@@ -45,19 +45,30 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
   );
 }
 
-export function LimitNotice({ onUpgrade }: { onUpgrade: () => void }) {
+export function LimitNotice({ onUpgrade, onViewLast }: { onUpgrade: () => void; onViewLast?: () => void }) {
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-accent/5 p-4 sm:flex-row sm:items-center" role="status">
+    <div
+      className="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] sm:flex-row sm:items-center"
+      role="status"
+    >
       <p className="flex-1 text-sm">
-        <span className="font-medium">You've used your free search.</span>{' '}
-        <span className="text-muted">Upgrade to keep searching. Paging through your results stays free.</span>
+        <span className="font-medium">You’ve used your free search.</span>{' '}
+        <span className="text-muted">
+          {onViewLast
+            ? 'Your last results are still here, and paging them is free.'
+            : 'Upgrade to run new searches. Paging these results stays free.'}
+        </span>
       </p>
-      <button
-        onClick={onUpgrade}
-        className="shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover"
-      >
-        Upgrade
-      </button>
+      <div className="flex shrink-0 gap-2">
+        {onViewLast && (
+          <button onClick={onViewLast} className="rounded-full px-4 py-2 text-sm font-medium ring-1 ring-line transition hover:bg-surface">
+            View results
+          </button>
+        )}
+        <button onClick={onUpgrade} className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition hover:bg-black">
+          Upgrade
+        </button>
+      </div>
     </div>
   );
 }

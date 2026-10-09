@@ -19,9 +19,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
   });
 
-  const body = await res.json().catch(() => ({}));
+const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401) window.location.href = '/login';
+    // Expired or invalid sign-in: forget it locally. The shell then shows the public start screen.
+    if (res.status === 401 && token) await supabase.auth.signOut({ scope: 'local' });
     throw new ApiError(res.status, body.error ?? 'Something went wrong. Please try again.');
   }
   return body as T;

@@ -23,16 +23,20 @@ export function useShortlists() {
   return ctx;
 }
 
-export function ShortlistsProvider({ children }: { children: React.ReactNode }) {
+export function ShortlistsProvider({ children, enabled = true }: { children: React.ReactNode; enabled?: boolean }) {
   const [lists, setLists] = useState<Shortlist[] | null>(null);
 
   const refresh = useCallback(async () => {
     setLists(await api<Shortlist[]>('/api/shortlists'));
   }, []);
 
-  useEffect(() => {
+    useEffect(() => {
+    if (!enabled) {
+      setLists(null);
+      return;
+    }
     refresh().catch(() => setLists([]));
-  }, [refresh]);
+  }, [refresh, enabled]);
 
   const listsFor = (personId: string) => (lists ?? []).filter((s) => s.candidate_ids.includes(personId));
 
