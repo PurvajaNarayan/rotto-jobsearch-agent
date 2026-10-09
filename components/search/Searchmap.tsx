@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { HudBackground } from '@/components/Hudbackground';
+import { HudBackground } from '@/components/HudBackground';
 
 type Pt = [number, number];
 

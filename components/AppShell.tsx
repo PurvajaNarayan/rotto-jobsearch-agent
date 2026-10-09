@@ -9,7 +9,7 @@ import { UpgradeDialog } from './UpgradeDialog';
 import { ShortlistsProvider } from './ShortlistProviders';
 import { Sheet } from './Sheet';
 import { LoginForm } from './LoginForm';
-import { Sparkle } from './Heroheading';
+import { Sparkle } from './HeroHeading';
 
 export type Plan = { plan: 'free' | 'paid'; searches_remaining: number | null };
 

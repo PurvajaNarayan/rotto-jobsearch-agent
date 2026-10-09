@@ -1,7 +1,7 @@
 'use client';
 
 import { Sheet } from './Sheet';
-import { Sparkle } from './Heroheading';
+import { Sparkle } from './HeroHeading';
 
 const Check = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-success" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

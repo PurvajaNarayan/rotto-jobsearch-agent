@@ -55,3 +55,18 @@ export async function POST(req: Request) {
     return errorResponse(e);
   }
 }
+
+// The company's most recent search, so a free-plan user can get back to their results.
+export async function GET(req: Request) {
+  try {
+    const { companyId } = await requireRecruiter(req);
+    const [row] = await sql<{ id: string; brief: string }[]>`
+      select id, brief from searches
+      where company_id = ${companyId}
+      order by created_at desc
+      limit 1`;
+    return Response.json({ latest: row ?? null });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

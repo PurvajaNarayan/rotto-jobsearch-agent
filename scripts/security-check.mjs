@@ -60,5 +60,9 @@ check(!r8.data?.length, 'Supabase: stripe_events is invisible');
 const after = await (await api(acme.token, `/api/shortlists/${list.id}`)).json();
 check(after.name === 'Acme secret list', 'Acme shortlist unchanged');
 
+// Clean up the test data
+await api(acme.token, `/api/shortlists/${list.id}`, { method: 'DELETE' });
+await api(acme.token, `/api/saved-briefs/${saved.id}`, { method: 'DELETE' });
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

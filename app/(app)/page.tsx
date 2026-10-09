@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/client/api';
 import { supabase } from '@/lib/supabase/browser';
 import { usePlan, type Plan } from '@/components/AppShell';
-import { HudBackground } from '@/components/Hudbackground';
-import { HeroHeading } from '@/components/Heroheading';
+import { HudBackground } from '@/components/HudBackground';
+import { HeroHeading } from '@/components/HeroHeading';
 import { Composer } from '@/components/search/Composer';
 import { SearchMap } from '@/components/search/Searchmap';
 import { FilterChips } from '@/components/search/FilterChips';
@@ -15,8 +15,6 @@ import { CandidateCard } from '@/components/search/CandidateCard';
 import { PersonDetail } from '@/components/PersonDetail';
 import { EmptyState, ErrorState, LimitNotice, ResultsSkeleton } from '@/components/search/ResultStates';
 import type { Filters, SavedBrief, SearchResult, Vocabulary } from '@/lib/client/types';
-
-const LAST_SEARCH_KEY = 'last-search';
 
 const EXAMPLES = [
   'Senior React engineers in New York who have worked at a startup',
@@ -119,20 +117,14 @@ function SearchScreen() {
       const remaining = r.searches_remaining ?? null;
       setPlan({ plan: remaining === null ? 'paid' : 'free', searches_remaining: remaining } as Plan);
       router.replace(`/?search=${r.search_id}`, { scroll: false });
-      try {
-        localStorage.setItem(LAST_SEARCH_KEY, JSON.stringify({ user: data.session.user.id, id: r.search_id }));
-      } catch {}
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) {
-        try {
-          const last = JSON.parse(localStorage.getItem(LAST_SEARCH_KEY) ?? 'null');
-          setLastSearchId(last?.user === data.session.user.id ? last.id : null);
-        } catch {
-          setLastSearchId(null);
-        }
         setLimitHit(true);
         setStatus(result ? 'done' : 'idle');
         refreshPlan().catch(() => {});
+        api<{ latest: { id: string } | null }>('/api/search')
+          .then((r) => setLastSearchId(r.latest?.id ?? null))
+          .catch(() => setLastSearchId(null));
       } else {
         setError(e instanceof Error ? e.message : 'Something went wrong.');
         setStatus('error');
