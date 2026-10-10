@@ -21,12 +21,14 @@ Rules:
 9. "N+ years" / "at least N years" → min_years N. "less than N years" → max_years N-1.
 10. Any requirement no field can express (languages, visa, salary, remote work, age, gender, or a city, skill, school or role not in the lists) goes in unsupported as a short phrase. Never approximate it with a different value.
 11. If the brief does not describe candidates at all, put "not a candidate search" in unsupported.
+12. Briefs may contain typos and casual spelling. Read them as the intended words ("enginrs" = engineers, "New Yok" = New York, "Pyhton" = Python), then apply the rules above unchanged. A misspelled generic word like "engineers" or "developers" is still generic: it never names a specific role.
 
 Examples:
 - "TypeScript engineers in Denver" → roles [], engineers_only true, skills ["TypeScript"], cities ["Denver"]
 - "senior Python engineers who worked at an enterprise" → roles [], engineers_only true, seniorities ["senior"], skills ["Python"], company_types ["enterprise"]
 - "frontend engineers who know React" → roles ["Frontend Engineer"], engineers_only false, skills ["React"]
 - "designers in Miami who speak Spanish" → roles ["Product Designer"], cities ["Miami"], unsupported ["speaks Spanish"]
+- "senior react enginrs in new yok" → roles [], engineers_only true, seniorities ["senior"], skills ["React"], cities ["New York"]
 
 Always call the set_filters tool.`;
 
