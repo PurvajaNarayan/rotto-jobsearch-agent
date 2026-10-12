@@ -10,8 +10,6 @@ export function remaining(row: { searches_used: number; subscription_status: str
   return isPaid(row.subscription_status) ? null : Math.max(0, FREE_SEARCHES - row.searches_used);
 }
 
-// One atomic UPDATE: Postgres locks the company row, so when many requests
-// arrive at once, only the first can pass the "searches_used < 1" check.
 export async function consumeSearch(companyId: string) {
   const rows = await sql<{ searches_used: number; subscription_status: string | null }[]>`
     update companies
