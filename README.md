@@ -6,6 +6,15 @@ make setup   # install, start Supabase, migrate, seed 5,000 candidates + both re
 make dev     # http://localhost:3000   (make test runs every check below)
 ```
 
+Both companies start on the **free plan** (1 search). To make Globex paid by sending the sample Stripe events, run this in a second terminal while the app is running:
+
+```bash
+node scripts/replay-stripe.mjs   # acme → free, globex → paid
+node scripts/reset-usage.mjs     # optional: give both companies their free search back
+```
+
+Sign in as `recruiter@acme.test` or `recruiter@globex.test`, password `rotto-assessment`.
+
 Layout: `supabase/migrations` (data + RLS) · `lib/server` + `app/api` (logic + thin routes) · `app/` + `components/` (UI) · `scripts/` (seed and tests).
 
 ## Project structure
